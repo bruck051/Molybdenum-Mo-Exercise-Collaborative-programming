@@ -4,7 +4,101 @@
 
 import random
 
+food_values = {
+    "apple": {"hunger": 15, "health": 2},
+    "sandwich": {"hunger": 35, "health": 3},
+    "soup": {"hunger": 30, "health": 5},
+    "ramen": {"hunger": 25, "health": 0},
+    "candy": {"hunger": 5, "health": 0}    
+}
 
+low_stock_threshold = 2
+starving_threshold = 50
+ 
+def feed_character(character, food, inventory):
+    """
+    Feeds the character one serving of food from inventory, lowering hunger
+    and adjusting health. Hunger and health are on a 0-100 scale.
+
+    Args:
+        character (dict): stats with "hunger" and "health". updated in place.
+        food (str): name of the food to eat.
+        inventory (list[dict]): items shown like {"item": str,
+            "quantity": int}
+
+    Returns:
+        updated_inventory (list[dict]): inventory with one serving removed.
+        warnings (str): messages for the player.
+    """
+
+    if food not in food_values:
+        raise ValueError(f"Unknown food: {food!r}")
+
+    warnings = []
+    updated_inventory = []
+    found = False
+    ate = False
+
+    for stack in inventory:
+
+        new_stack = dict(stack)
+
+        if new_stack["item"] == food and not found:
+
+            found = True
+
+            if new_stack["quantity"] > 0:
+
+                new_stack["quantity"] -= 1
+                ate = True
+
+                if new_stack["quantity"] == 0:
+                    warnings.append(f"You ran out of {food}!")
+
+                elif new_stack["quantity"] <= low_stock_threshold:
+                    warnings.append(
+                        f"You're running low on {food} "
+                        f"({new_stack['quantity']} left)."
+                    )
+
+        if new_stack.get("quantity", 0) > 0:
+            updated_inventory.append(new_stack)
+
+    if not found or not ate:
+        warnings.append(f"You don't have any {food}!")
+        return updated_inventory, " ".join(warnings)
+
+    effects = food_values[food]
+
+    was_starving = (
+        character["hunger"] >= starving_threshold
+    )
+
+    character["hunger"] = max(
+        0,
+        character["hunger"] - effects["hunger"]
+    )
+
+    health_change = effects["health"]
+
+    if was_starving:
+        health_change -= 3
+
+    character["health"] = max(
+        0,
+        min(
+            100,
+            character["health"] + health_change
+        )
+    )
+
+    if character["hunger"] >= 50:
+        warnings.append("You are still hungry.")
+
+    elif character["hunger"] == 0:
+        warnings.append("You are completely full.")
+
+    return updated_inventory, " ".join(warnings)
 
 def weighted_random_event(player, cat, plant, environment):
     """
@@ -175,6 +269,54 @@ def weighted_random_event(player, cat, plant, environment):
         return (
             "Peaceful day. "
             "+5 health points earned."
+        )
+        
+        
+def search_items(inventory, item):
+    """
+    Searches the inventory for a specific item and checks
+    its stock level.
+
+    Args:
+        inventory (list[dict]): List of available items.
+        item (str): Name of the item being searched for.
+
+    Returns:
+        str: A message describing the item's availability.
+    """
+
+    item = item.lower().strip()
+    quantity = 0
+
+    inventory_items = set()
+
+    for entry in inventory:
+        inventory_items.add(entry["item"].lower())
+
+    missing_items = {item} - inventory_items
+
+    if missing_items:
+        return f"You don't have any {item} in your inventory!"
+
+    for entry in inventory:
+        if entry["item"].lower() == item:
+            quantity += entry["quantity"]
+
+    if quantity == 0:
+        return f"You don't have any {item} in your inventory!"
+
+    elif quantity <= low_stock_threshold:
+        return f"You're running low on {item}! ({quantity} left)"
+
+    else:
+        if quantity == 1:
+            item_name = item
+        else:
+            item_name = f"{item}s"
+
+        return (
+            f"You have {quantity} "
+            f"{item_name} in your inventory."
         )
 
 def display_stats(title, stats):
