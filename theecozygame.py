@@ -271,7 +271,142 @@ def weighted_random_event(player, cat, plant, environment):
             "+5 health points earned."
         )
         
+def retriever (obj, attr = None):
+    """
+    Retrieves attribute values of class instances (Player, Cat, Plant,
+    Environment). If user doesn't give specific attributes, then it will return 
+    all public attributes in the class. Any lists or dictionaries are returned 
+    as copies so the user can't accidentally change the game state.
+
+    Args:
+        obj (object): The object that the function is going to get attributes
+        from.
+        attr (str or str iterable, optional): The names of the attributes being
+        retrieved. If a single string, it will bw treated as list with one item.
+        Defaults to None.
+
+    Raises:
+        ValueError: If obj is not an instance of the game's classes.
+        KeyError: If the attribute passed in does not exist for the object.
+
+    Returns:
+        dict: A dictionary mapping each of the attributes as keys to their
+        current values. 
+    """    
+    status = {}
+
+    if not isinstance(obj, (Player, Cat, Plant, Environment)):
+        raise ValueError (f"{obj} is not a class!")
+            
+    elif attr is None:
+        attr = vars(obj)
         
+    if isinstance(attr, str):
+        attr = [attr]
+        
+    for i in attr:
+        if i.startswith("_"):
+            continue
+            
+        elif not hasattr(obj, i): 
+            raise KeyError(f"{obj} is not a game object")
+            
+        else:
+            value = getattr(obj, i)
+            if isinstance(value, (list, dict)):
+                
+                value = value.copy()
+            status[i] = value
+            
+    return status
+
+suggestions = [
+    {
+        "entity": "cat",
+        "attr": "hunger",
+        "threshold": 70,
+        "direction": "high",
+        "weight": 1.2,
+        "message": "The cat is hungry, you should feed it!",
+    },
+    {
+        "entity": "plant",
+        "attr": "health",
+        "threshold": 50,
+        "direction": "low",
+        "weight": 0.8,
+        "message": "The plant is withering, you should water it!",
+    },
+    {
+        "entity": "plant",
+        "attr": "hydration",
+        "threshold": 90,
+        "direction": "high",
+        "weight": 0.9,
+        "message": "The plant is overwatered, don't water it!",
+    },
+    {
+        "entity": "player",
+        "attr": "hunger",
+        "threshold": 50,
+        "direction": "high",
+        "weight": 1.5,
+        "message": "The player is hungry, you should try eating something!",
+    }
+]
+def suggestor (player, cat, plant, environment):
+    """
+    This function builds off of the retriever function, making a ranked list of suggestions
+    based on the state of the game. The function loops over a list of suggestion rules after 
+    the retriever function gets the attributes for each class. Each rule will have an entity,
+    attribute, threshold (when the stat is too high or too low), direction (whether it's 
+    bad for this stat to get higher or lower), weight (integer representing the entity's 
+    importance), and message. If the stat is over the threshold, it will calculate urgency (a 
+    float representing how far past the threshold the stat is). The urgency will be multiplied
+    by the entity's weight to get final urgency. Suggestions will then be sorted from highest
+    urgency to lowest.
+
+    Args:
+        player (Player): the player entity.
+        plant (Plant): the plant entity.
+        cat (Cat): the cat entity.
+
+    Returns:
+        list(str): The suggestions sorted from most to least urgent. Will return an empty list
+        if no suggestions are needed.
+
+    Raises:
+        ValueError: The same error from retriever when the entered object isn't a game object.
+        KeyError: If a rule doesn't refer to an entity that was retrieved by the retriever
+        function.
+
+    """
+
+    states = {
+        "player": retriever(player),
+        "cat": retriever(cat),
+        "plant": retriever(plant),
+        }
+
+    scored = []
+
+    for rule in suggestions:
+        value = states[rule["entity"][rule["attr"]]]
+
+        if rule["direction"] == "high" and value >= rule["threshold"]:
+            urgency = (value - rule["threshold"])/(100 - rule["threshold"])
+        elif rule["direction"] == "low" and value < rule["threshold"]:
+            urgency = (rule["threshold"] - value)/(rule["threshold"])
+        else:
+            continue
+
+        scored.append((urgency * rule["weight"], rule["message"].format(value=value)))
+            
+    scored.sort(key = lambda item: item[0], reverse = True)
+        
+    return [message for score, message in scored]
+
+
 def search_items(inventory, item):
     """
     Searches the inventory for a specific item and checks
@@ -595,6 +730,11 @@ def run_game():
         display_stats("PLANT", retriever(game.plant))
         
         display_stats("ENVIRONMENT", retriever(game.environment))
+        
+        tips = suggestor(game.player, game.cat, game.plant, game.environment)
+        print("\nSUGGESTIONS")
+        for tip in tips[:3] or ["Everything looks fine today!"]:
+            print(f"- {tip}")
         
         game.environment.day += 1
 
