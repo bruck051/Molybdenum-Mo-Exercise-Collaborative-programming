@@ -177,6 +177,74 @@ def weighted_random_event(player, cat, plant, environment):
             "+5 health points earned."
         )
 
+def display_stats(title, stats):
+    """
+    Prints a titled statistics section to the console. Dictionary
+    keys are converted into title-cased labels with underscores replaced by
+    spaces. Inventory data receives special formatting, displaying each item,
+    quantity, and associated entity on separate lines. All output is written
+    directly to standard output.
+
+    Args:
+        title (str):
+            The heading displayed above the statistics section.
+
+        stats (dict[str, Any]):
+            A dictionary containing statistic names and their corresponding
+            values. Keys should be strings. If the dictionary contains an
+            ``"inventory"`` key, its value is expected to be a list of
+            dictionaries with the following structure:
+
+            - item (str): Name of the inventory item.
+            - quantity (int): Quantity of the item.
+            - entity (str): Associated entity or category.
+
+    Returns:
+        None:
+            This function does not return a value.
+
+    Raises:
+        KeyError:
+            If an inventory entry is missing the required keys
+            ``"item"``, ``"quantity"``, or ``"entity"``.
+
+        AttributeError:
+            If ``stats`` is not a mapping object that provides an
+            ``items()`` method.
+
+        TypeError:
+            If inventory entries are not dictionaries or contain values
+            incompatible with the formatting operations.
+
+    Side Effects:
+        - Writes formatted output to standard output using ``print()``.
+        - Produces multiple lines of console output.
+        - Does not modify the supplied arguments.
+    """
+
+    print(f"\n{'=' * 10} {title} {'=' * 10}")
+
+    for key, value in stats.items():
+
+        label = key.replace("_", " ").title()
+
+        if key == "inventory":
+
+            print(f"{label}:")
+
+            if not value:
+                print("  Empty")
+
+            else:
+                for item in value:
+                    print(
+                        f"  - {item['item'].title():15}"
+                        f"x{item['quantity']:<3} "
+                        f"({item['entity']})"
+                    )
+
+        else:
+            print(f"{label:<20}: {value}")
 
 # =====================================================
 # MAIN GAME LOOP
