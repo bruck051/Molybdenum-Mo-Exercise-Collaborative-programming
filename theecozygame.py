@@ -911,8 +911,10 @@ def feed_cat(cat, player):
         player's inventory is too low.
     """
     
-    if cat.hunger == 0:
-        return f"{cat.name} is not hungry right now."
+    message = f"{cat.name} is not hungry right now." if cat.hunger == 0 else None
+    
+    if message:
+        return message
     
     try:
         player.inventory, warning = update_inventory(
@@ -928,6 +930,7 @@ def feed_cat(cat, player):
         f"{cat.name} has been fed!\n"
         f"Your inventory is now: {player.inventory}"
     )
+    
     if warning:
         message += f"\n{warning}"
         
