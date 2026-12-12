@@ -4,6 +4,61 @@
 
 import random
 
+# =====================================================
+# CLASSES
+# =====================================================
+overwater_threshold = 90
+dehydration_threshold = 20
+water_amount = 20
+
+class Plant:
+    """
+    A Plant class tracking hydration, health, growth, and overall condition.
+
+    Attributes:
+        health (int): 0-100 scale. Drops if neglected or overwatered.
+        hydration (int): 0-100 scale. 0 = bone dry, 100 = soaked.
+        condition (str): "healthy", "thirsty", "wilted", or "overwatered".
+        growth_points (int): accumulates toward the next growth_stage.
+        growth_stage (int): current growth stage of the plant. 
+        (written by Rowan Bruck)
+    """
+
+    def __init__(self):
+        self.health = 100
+        self.hydration = 50
+        self.condition = "healthy"
+        self.growth_points = 0
+        self.growth_stage = 1
+
+    def update_condition(self):
+        """Recalculates condition based on current hydration level."""
+        if self.hydration <= dehydration_threshold:
+            self.condition = "wilted"
+        elif self.hydration <= 40:
+            self.condition = "thirsty"
+        elif self.hydration >= overwater_threshold:
+            self.condition = "overwatered"
+        else:
+            self.condition = "healthy"
+
+    def __repr__(self):
+        return (
+            f"Plant(stage={self.growth_stage}, "
+            f"condition={self.condition!r}, "
+            f"hydration={self.hydration}, health={self.health})"
+        )
+
+class Environment:
+    def __init__(self):
+        self.day = 1
+        self.weather = "sunny"
+        self.noise_level = 20
+
+# =====================================================
+# FUNCTIONS 
+# =====================================================
+
 food_values = {
     "apple": {"hunger": 15, "health": 2},
     "sandwich": {"hunger": 35, "health": 3},
@@ -387,6 +442,157 @@ def display_stats(title, stats):
 
         else:
             print(f"{label:<20}: {value}")
+    
+class LowInventoryError(Exception):
+    """Raised when there isn't enough of an item to use."""
+    pass
+
+
+def low_stock_amt():
+    """
+    Mock function. The real game would search in a file what is considered low
+    stock of an item but this is to just test update inventory.
+
+    Returns:
+        int: quantity greater than or equal to what counts as running low.
+    """
+    return 2
+   
+            
+def update_inventory(inventory, item, quantity, entity, action):
+    """
+    An inventory class responsible for tracking the items you have in the
+    house. This will be complex because it will involve inheritance and be
+    connected to our character, cat, and plant classes. The inventory is also
+    always changing depending on the actions of the character so there will be
+    meaningful side effects.(Written by Rowan BrucK)
+
+    Args:
+        item (str): type of item in inventory.
+        quantity (int): number of an item in inventory.
+        entity (str): identifies if the inventory is for the character, plant,
+            or cats.
+        inventory(list[dict]): list of items available for character.
+
+    Returns:
+        updated_inventory: updated/new version of list items available for
+            your character.
+        warnings (str): flagging for the user that they're running low or ran
+            out of certain items.
+
+    Raises:
+        LowInventoryError: not enough of a certain item available for use.
+    """
+
+    updated_inventory = [dict(entry) for entry in inventory]
+
+    warnings = ""
+    found = False
+
+    for entry in updated_inventory:
+
+        if entry["item"] == item and entry["entity"] == entity:
+
+            found = True
+
+            if action == "use":
+
+                if quantity > entry["quantity"]:
+                    raise LowInventoryError(
+                        f"Not enough {item} to {action} for {entity}."
+                    )
+
+                entry["quantity"] -= quantity
+
+            elif action == "add":
+                entry["quantity"] += quantity
+
+            # meaningful side effect per entity type
+            if entry["quantity"] == 0:
+
+                warnings = (
+                    f"{entity} is out of {item}!"
+                )
+
+            elif entry["quantity"] <= low_stock_amt():
+
+                warnings = (
+                    f"{entity} is running low on {item}."
+                )
+
+    if not found and action == "add":
+
+        updated_inventory.append(
+            {
+                "item": item,
+                "quantity": quantity,
+                "entity": entity
+            }
+        )
+
+    elif not found and action == "use":
+
+        raise LowInventoryError(
+            f"{entity} has no {item} to use."
+        )
+
+    return updated_inventory, warnings
+
+def water_plant(plant, inventory, *, amount=water_amount):
+    """
+    Waters the plant using one unit of "water" from inventory, raising
+    hydration and adjusting health depending on the plant's current state.
+    Updates plant.condition afterward (healthy/thirsty/wilted/overwatered).
+    (Written by Rowan Bruck)
+
+    Args:
+        plant (Plant): the plant instance being watered. Updated in place.
+        inventory (list[dict]): items available, shaped like
+            {"item": str, "quantity": int, "entity": str}.
+        amount (int, optional): how much hydration one watering adds.
+            Keyword-only so callers can't accidentally pass it positionally
+            and confuse it with `inventory`. Defaults to `water_amount`.
+
+    Returns:
+        updated_inventory (list[dict]): inventory after using one water.
+        warnings (str): messages for the player.
+
+    Raises:
+        LowInventoryError: not enough water available to use.
+    """
+
+    updated_inventory, stock_warning = update_inventory(
+        inventory, "water", 1, "plant", "use"
+    )
+
+    was_wilted = plant.condition == "wilted"
+
+    plant.hydration = min(100, plant.hydration + amount)
+
+    health_change = 5
+
+    if plant.hydration >= overwater_threshold:
+        health_change -= 8
+    elif was_wilted:
+        health_change += 3
+
+    plant.health = max(0, min(100, plant.health + health_change))
+
+    plant.update_condition()
+
+    warnings = []
+
+    if stock_warning:
+        warnings.append(stock_warning)
+
+    if plant.condition == "overwatered":
+        warnings.append("The plant looks overwatered!")
+    elif plant.condition == "wilted":
+        warnings.append("The plant is still wilted and needs more care.")
+    elif was_wilted and plant.condition != "wilted":
+        warnings.append("The plant is recovering nicely.")
+
+    return updated_inventory, " ".join(warnings)
 
 # =====================================================
 # MAIN GAME LOOP
