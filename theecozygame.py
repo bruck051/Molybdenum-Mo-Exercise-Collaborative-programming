@@ -391,7 +391,7 @@ def suggestor (player, cat, plant, environment):
     scored = []
 
     for rule in suggestions:
-        value = states[rule["entity"][rule["attr"]]]
+        value = states[rule["entity"]][rule["attr"]]
 
         if rule["direction"] == "high" and value >= rule["threshold"]:
             urgency = (value - rule["threshold"])/(100 - rule["threshold"])
