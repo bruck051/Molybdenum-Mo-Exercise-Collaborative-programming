@@ -55,6 +55,171 @@ class Environment:
         self.weather = "sunny"
         self.noise_level = 20
 
+class Cat:
+    def __init__(self, name):
+        self.name = name
+        self.health = 100
+        self.hunger = 30
+        self.happiness = 75
+        self.cleanliness = 80
+
+        self.friendship_points = 0
+        self.trust_level = 1
+
+        # Added for cat AI
+        self.recent_behaviors = []
+        
+
+    def update_happiness(self, change):
+        """
+        This will update the cat's happiness level based on its hunger level. If
+        the cat's hunger level goes above 80, the cat's happiness level is
+        automatically set to 50 and cannot be increased until the cat is fed. It
+        also keeps the cat's happiness level from dropping below 0 or going
+        above 100.
+        """
+        if self.hunger > 80:
+            self.happiness = 50
+        else:
+            self.happiness += change
+        
+        if self.happiness < 0:
+            self.happiness = 0
+                
+        if self.happiness > 100:
+            self.happiness = 100
+
+    def update_health(self, change):
+        """
+        This will update the cat's health level based on its hunger level. If
+        the cat's hunger level goes above 80, the cat's health level is
+        automatically set to 30 and cannot be increased until the cat is fed. It
+        also keeps the cat's health level from dropping below 0 or going
+        above 100.
+        """
+        if self.hunger > 80:
+            self.health = 30
+        else:
+            self.health += change
+            
+        if self.health < 0:
+            self.health = 0
+                    
+        if self.health > 100:
+            self.health = 100
+
+    def eat(self):
+        """
+        This decreases the cat's hunger and cleanliness levels and increases the
+        cat's happiness and health levels. It also keeps the cat's hunger and
+        cleanliness levels from dropping below 0.
+        """
+        
+        self.hunger -= 20
+        self.cleanliness -= 5
+        
+        if self.hunger < 0:
+            self.hunger = 0
+        
+        if self.cleanliness < 0:
+            self.cleanliness = 0
+                    
+        self.update_happiness(5)
+        self.update_health(6)
+    
+    def play(self):
+        """
+        This increases the cat's happiness and hunger levels while decreasing
+        the cat's health level based on the increase in hunger. It also
+        decreases the cat's cleanliness level. This keeps the cat's hunger level
+        from going above 100 and cleanliness level from dropping below 0. If the
+        cat's hunger level is above 80, it will not be able to perform this
+        behavior.
+        """
+        if self.hunger > 80:
+            return
+        
+        self.hunger += 15
+        self.cleanliness -=10
+                 
+        if self.hunger > 100:
+            self.hunger = 100
+            
+        if self.cleanliness < 0:
+            self.cleanliness = 0
+        
+        self.update_happiness(17)
+        self.update_health(-2)
+    
+    def sleep(self):
+        """
+        This increases the cat's health level.
+        """
+        
+        self.update_health(15)
+            
+    def groom(self):
+        """
+        This increases the cat's cleanliness and hunger levels while decreasing
+        the cat's happiness level based on the increase in hunger. It also keeps
+        the cat's cleanliness and hunger from going above 100. If the cat's hunger
+        level is above 80, it will not be able to perform this behavior.
+        """
+        if self.hunger > 80:
+            return
+        
+        self.cleanliness += 20
+        self.hunger += 5
+        
+        if self.cleanliness > 100:
+            self.cleanliness = 100
+                            
+        if self.hunger > 100:
+            self.hunger = 100
+        
+        self.update_happiness(-2)
+        self.update_health(0)
+        
+    def record_behavior(self, behavior):
+        """
+        This records a behavior in the cat's history of recent behaviors.
+        It will only keep the five most recent behaviors.
+        
+        Args:
+            behavior (str): This is the behavior performed by the cat.
+        """
+        
+        self.recent_behaviors.append(behavior)
+        
+        if len(self.recent_behaviors) > 5:
+            self.recent_behaviors.pop(0)
+    
+    def get_status(self):
+        """
+        This returns the cat's current status levels. If the cat's hunger level
+        is above 80, it will also return a warning message.
+        
+        Returns:
+            dict: This is a dictionary containing the cat's current health,
+            hunger, happiness, and cleanliness levels.
+        """
+        
+        status = {
+            "health": self.health,
+            "hunger": self.hunger,
+            "happiness": self.happiness,
+            "cleanliness": self.cleanliness,
+            "friendship_points": self.friendship_points,
+            "trust_level": self.trust_level
+        }
+        
+        if self.hunger > 80:
+            status["warning"] = (
+                f"{self.name} is starving and is becoming sick and unhappy.\n"
+                f"You need to feed {self.name}!"
+            )
+        
+        return status
 # =====================================================
 # FUNCTIONS 
 # =====================================================
@@ -728,6 +893,104 @@ def water_plant(plant, inventory, *, amount=water_amount):
         warnings.append("The plant is recovering nicely.")
 
     return updated_inventory, " ".join(warnings)
+
+def feed_cat(cat, player):
+    """
+    This feeds the cat and decreases its hunger level. If the cat does not need
+    to be fed, a message will be returned saying so and the hunger level will
+    not be changed. This also uses cat food from the player's inventory. It will
+    automatically decrease the amount of cat food the player has.
+    
+    Args:
+        cat (Cat): This is the cat object being fed.
+        player (Player): This is the player whose inventory is being updated.
+        
+    Returns:
+        str: This is a message that showing the feeding result and the player's
+        updated inventory. This message will also contain a warning if the
+        player's inventory is too low.
+    """
+    
+    if cat.hunger == 0:
+        return f"{cat.name} is not hungry right now."
+    
+    try:
+        player.inventory, warning = update_inventory(
+            player.inventory, "cat food", 1, "cat", "use"
+    )
+    except LowInventoryError as error:
+        return str(error)
+    
+    cat.eat()
+    cat.record_behavior("eat")
+    
+    message = (
+        f"{cat.name} has been fed!\n"
+        f"Your inventory is now: {player.inventory}"
+    )
+    if warning:
+        message += f"\n{warning}"
+        
+    return message
+    
+def determine_cat_behavior(cat):
+    """
+    This determines the cat's next autonomous behavior by calculating scores for
+    each of the cat's possible behaviors based on the cat's current needs. It
+    also factors in the cat's recent behaviors by lowering the scores of each
+    behavior the cat has recently performed. The behavior with the highest score
+    is considered the behavior with the highest need to be performed and is
+    selected. However, if the cat's hunger level is above 80, the only possible
+    behavior becomes sleep until the cat is fed. The behavior is then performed
+    by calling the corresponding method in the Cat class and is recorded in the
+    history of the cat's recent behaviors.
+    
+    Args:
+        cat (Cat): This is a cat object which contains its recent behaviors and
+        current status.
+        
+    Returns:
+        str: This is a message describing the cat's behavior.
+        
+    """
+    cat_status = cat.get_status()
+    recent_behaviors = cat.recent_behaviors
+        
+    scores = {
+        "play": 0,
+        "groom": 0,
+        "sleep": 0,
+    }
+    
+    scores["play"] += 100 - cat_status["happiness"]
+    scores["groom"] += 100 - cat_status["cleanliness"]
+    scores["sleep"] += 100 - cat_status["health"]
+    
+    position = 0
+    while position < len(recent_behaviors):
+        behavior = recent_behaviors[len(recent_behaviors) - 1 - position]
+        
+        if behavior in scores:
+            penalty = 30 - (position * 5)
+            scores[behavior] -= penalty
+        
+        position += 1
+    
+    if cat_status["hunger"] > 80:
+        chosen_behavior = "sleep"
+    else:
+        chosen_behavior = max(scores, key=scores.get)
+    
+    if chosen_behavior == "play":
+        cat.play()
+    elif chosen_behavior == "groom":
+        cat.groom()
+    elif chosen_behavior == "sleep":
+        cat.sleep()
+    
+    cat.record_behavior(chosen_behavior)
+    
+    return f"{cat.name} is {chosen_behavior}ing."
 
 # =====================================================
 # MAIN GAME LOOP
