@@ -52,3 +52,4 @@ def retriever (obj, attr = None):
             status[i] = value
     return status
     
+    def suggestor(obj):
