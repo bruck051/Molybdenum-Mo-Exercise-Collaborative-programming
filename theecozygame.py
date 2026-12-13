@@ -11,6 +11,21 @@ overwater_threshold = 90
 dehydration_threshold = 20
 water_amount = 20
 
+class Player:
+    def __init__(self):
+        self.health = 100
+        self.hunger = 50
+        self.health_points = 0
+        self.energy_points = 0
+        self.level = 1
+
+        # Added for inventory system
+        self.inventory = [
+            {"item": "cat food", "quantity": 5, "entity": "cat"},
+            {"item": "water", "quantity": 5, "entity": "plant"},
+            {"item": "apple", "quantity": 3, "entity": "player"}
+        ]
+
 class Plant:
     """
     A Plant class tracking hydration, health, growth, and overall condition.
